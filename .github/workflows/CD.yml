@@ -1,0 +1,51 @@
+name: CD
+
+# gh workflow run CD.yml -f version=X.X.X -F notes=@notes.md
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: x.x.x
+        required: true
+      notes:
+        description: Release notes (use gh to keep line breaks)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        with:
+          client-id: ${{ vars.JAVA_PLUGIN_APP_ID }}
+          private-key: ${{ secrets.JAVA_PLUGIN_APP_PRIVATE_KEY }}
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Merge the release branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git merge --no-ff "origin/Release-$VERSION" -m "Release $VERSION"
+          test "$(jq -r .version .claude-plugin/plugin.json)" = "$VERSION"
+
+      - run: npm install --global @anthropic-ai/claude-code@2.1.358
+      - run: claude plugin validate .
+
+      - name: Push and publish
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          git push origin HEAD:main
+          gh release create "v$VERSION" --target "$(git rev-parse HEAD)" --title "v$VERSION" --notes "$NOTES"

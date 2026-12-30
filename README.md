@@ -32,6 +32,12 @@ Create `skills/<name>/SKILL.md` with a `name` and a `description` in its
 frontmatter. The description is what Claude matches a request against, so say
 when to use the skill and include phrases a user might type.
 
+## Where to look
+
+| Topic | Read |
+| --- | --- |
+| Branches, CI and releasing | [docs/ci-promotion.md](docs/ci-promotion.md) |
+
 ## Repository map
 
 | Location | Purpose |
@@ -39,3 +45,5 @@ when to use the skill and include phrases a user might type.
 | `.claude-plugin/plugin.json` | Plugin name, version and author |
 | `SKILL.md` | Top-level plugin skill, still a placeholder |
 | `skills/example/SKILL.md` | Example skill to copy for new ones |
+| `docs/` | Guides |
+| `.github/workflows/` | CI and release automation |
