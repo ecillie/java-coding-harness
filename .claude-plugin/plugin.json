@@ -1,0 +1,13 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "java-coding-harness",
+  "version": "0.0.1",
+  "description": "TODO: describe what this plugin provides",
+  "author": {
+    "name": "ecillie",
+    "email": "cilliee@union.edu"
+  },
+  "skills": [
+    "./"
+  ]
+}
