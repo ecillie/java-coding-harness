@@ -26,26 +26,17 @@ From the repository root:
 claude plugin validate .
 ```
 
-## Branches and releases
-
-Code moves `feature -> Release-X.X.X -> main`. Open feature PRs into the release
-branch. After a merge there, CI closes the linked issues and deletes the feature
-branch.
-
-To ship, write the release notes and run:
-
-```bash
-gh workflow run CD.yml -f version=X.X.X -F notes=@notes.md
-```
-
-It merges `Release-X.X.X` into `main`, tags `vX.X.X` and publishes the release.
-Running it again for a published version only replaces the notes.
-
 ## Add a skill
 
 Create `skills/<name>/SKILL.md` with a `name` and a `description` in its
 frontmatter. The description is what Claude matches a request against, so say
 when to use the skill and include phrases a user might type.
+
+## Where to look
+
+| Topic | Read |
+| --- | --- |
+| Branches, CI and releasing | [docs/ci-promotion.md](docs/ci-promotion.md) |
 
 ## Repository map
 
@@ -54,4 +45,5 @@ when to use the skill and include phrases a user might type.
 | `.claude-plugin/plugin.json` | Plugin name, version and author |
 | `SKILL.md` | Top-level plugin skill, still a placeholder |
 | `skills/example/SKILL.md` | Example skill to copy for new ones |
+| `docs/` | Guides |
 | `.github/workflows/` | CI and release automation |
