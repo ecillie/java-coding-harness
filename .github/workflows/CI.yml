@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+      - 'Release-**'
+  push:
+    branches:
+      - main
+      - 'Release-**'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate plugin
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Claude Code
+        run: npm install --global @anthropic-ai/claude-code@2.1.358
+
+      - name: Validate the plugin
+        run: claude plugin validate .
+
+  after-merge:
+    name: Close issues and delete merged branches
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/Release-')
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: read
+    steps:
+      - name: Close linked issues and delete merged feature branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          text=$(mktemp)
+          linked=$(mktemp)
+          merged=$(mktemp)
+          jq -r '.commits[].message' "$GITHUB_EVENT_PATH" > "$text"
+
+          shas=$(jq -r '.commits[].id' "$GITHUB_EVENT_PATH")
+          for sha in $shas; do
+            gh api "repos/$GH_REPO/commits/$sha/pulls" \
+              --jq ".[] | select(.merged_at != null and .base.ref == \"$BRANCH\") | .number" \
+              >> "$merged"
+          done
+          prs=$(sort -un "$merged")
+
+          for pr in $prs; do
+            gh pr view "$pr" --json title,body --jq '.title, .body' >> "$text"
+            # Issues linked by hand in the PR's Development sidebar.
+            gh pr view "$pr" --json closingIssuesReferences \
+              --jq '.closingIssuesReferences[].number' >> "$linked"
+          done
+
+          # "Closes #12", "fixes: #12", "Resolved #12"
+          { grep -ioE '\b(close[sd]?|fix(es|ed)?|resolve[sd]?):?[[:space:]]+#[0-9]+' "$text" || true; } |
+            { grep -oE '[0-9]+$' || true; } >> "$linked"
+
+          for number in $(sort -un "$linked"); do
+            # Skips pull requests, closed issues and numbers that do not exist.
+            state=$(gh api "repos/$GH_REPO/issues/$number" \
+              --jq 'if .pull_request then "pr" else .state end') || continue
+            [ "$state" = open ] || continue
+            gh issue close "$number" --reason completed --comment "Merged into $BRANCH."
+          done
+
+          for pr in $prs; do
+            read -r fork head sha < <(gh pr view "$pr" \
+              --json isCrossRepository,headRefName,headRefOid \
+              --jq '"\(.isCrossRepository) \(.headRefName) \(.headRefOid)"')
+            [ "$fork" = false ] || continue
+            case "$head" in main | Release-* | hotfix/*) continue ;; esac
+            # Keeps a branch that is gone already or has commits the PR did not merge.
+            tip=$(gh api "repos/$GH_REPO/git/ref/heads/$head" --jq .object.sha) || continue
+            [ "$tip" = "$sha" ] || continue
+            gh api --method DELETE "repos/$GH_REPO/git/refs/heads/$head"
+          done
