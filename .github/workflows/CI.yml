@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+    # edited reruns the title check when the title changes
+    types: [opened, synchronize, reopened, edited]
     branches:
       - main
       - 'Release-**'
@@ -28,6 +30,21 @@ jobs:
 
       - name: Validate the plugin
         run: claude plugin validate .
+
+  pr-title:
+    name: PR title names an issue
+    if: github.event_name == 'pull_request' && startsWith(github.base_ref, 'Release-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require an issue number in the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if ! printf '%s' "$TITLE" | grep -qE '#[0-9]+'; then
+            echo "::error::the title needs the issue number, such as '#12 Add a thing'"
+            exit 1
+          fi
 
   after-merge:
     name: Close issues and delete merged branches
@@ -62,6 +79,8 @@ jobs:
           prs=$(sort -un "$merged")
 
           for pr in $prs; do
+            title=$(gh pr view "$pr" --json title --jq .title)
+            { grep -oE '#[0-9]+' <<< "$title" || true; } | tr -d '#' >> "$linked"
             gh pr view "$pr" --json title,body --jq '.title, .body' >> "$text"
             # Issues linked by hand in the PR's Development sidebar.
             gh pr view "$pr" --json closingIssuesReferences \

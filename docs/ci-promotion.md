@@ -10,15 +10,16 @@ publishes nothing. A release happens only when someone runs the **CD** workflow.
 
 ## Feature branches
 
-Start from the current release branch and open the PR into it:
+Start from the current release branch and open the PR into it, with the issue
+number in the title. CI fails a title without one.
 
 ```bash
-gh pr create --base Release-X.X.X
+gh pr create --base Release-X.X.X --title "#12 Add a thing"
 ```
 
-After the merge, CI closes the open issues that the commits or the PR name with
-`Closes #N`, `Fixes #N` or `Resolves #N`, and those linked in the PR's
-Development sidebar. It then deletes the feature branch, unless the branch has
+After the merge, CI closes the open issues numbered in the PR title, those that
+the commits or the PR name with `Closes #N`, `Fixes #N` or `Resolves #N`, and
+those linked in the PR's Development sidebar. It then deletes the feature branch, unless the branch has
 commits the PR did not merge.
 
 ## Releasing
